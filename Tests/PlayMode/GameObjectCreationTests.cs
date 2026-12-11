@@ -39,6 +39,34 @@ namespace Tests.PlayMode
 		}
 
 		[UnityTest]
+		public IEnumerator ResourcesRequestCreatesEntityInSimulationAndViewInPresentation()
+		{
+			using var requests = EntityManager.CreateEntityQuery(typeof(ViewElement.Tag));
+			var simulation = World.GetExistingSystemManaged<SimulationSystemGroup>();
+			var endSimulation = World.GetExistingSystemManaged<EndSimulationEntityCommandBufferSystem>();
+			var presentation = World.GetExistingSystemManaged<PresentationSystemGroup>();
+
+			var commands = endSimulation.CreateCommandBuffer();
+			ViewFactory.Create(commands).WithGameObjectFromResources("TestPrefab", async: false);
+			Assert.That(requests.IsEmpty, Is.True, "The entity should be deferred until ECB playback.");
+
+			simulation.Update();
+			Assert.That(requests.CalculateEntityCount(), Is.EqualTo(1), "Simulation should play back the request.");
+			var entity = requests.GetSingletonEntity();
+			Assert.That(EntityManager.HasComponent<PrefabOriginResources>(entity), Is.True);
+			Assert.That(EntityManager.HasComponent<GameObjectRef>(entity), Is.False,
+				"ECB playback should create the entity without instantiating the view.");
+
+			presentation.Update();
+			var instance = GetView(entity);
+			var prefab = EntityManager.GetComponentData<PrefabRef>(entity).Value.Value;
+			Assert.That(prefab != null, Is.True);
+			Assert.That(instance, Is.Not.SameAs(prefab));
+
+			yield return DestroyView(entity, instance);
+		}
+
+		[UnityTest]
 		public IEnumerator LoadGameObjectFromResourcesSynchronously()
 		{
 			var entity = ViewFactory.Create(EntityManager)
