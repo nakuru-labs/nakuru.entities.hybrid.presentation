@@ -6,13 +6,20 @@ Moving gameplay to Unity ECS can turn a simple prefab spawn into a rendering mig
 
 **The view request API is unmanaged.** Record a spawn request in an `EntityCommandBuffer` directly from your gameplay `ISystem`. The package handles GameObject creation on the presentation side, so your gameplay code can stay in `ISystem` without a `SystemBase` or managed ECS components.
 
-[Installation](#installation) · [Moving View sample](#moving-view-sample) · [ECS request example](#request-a-gameobject-view) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [View lifecycle](#view-lifecycle) · [Moving View sample](#moving-view-sample) · [ECS request example](#request-a-gameobject-view) · [Changelog](CHANGELOG.md)
 
 ## View lifecycle
 
-![View lifecycle. Record a request from an unmanaged ISystem. The package instantiates and syncs the GameObject view, then destroys it when the entity despawns or its World is disposed.](Documentation~/images/view-lifecycle.png)
+![View lifecycle in the default Unity ECS loop. Simulation records the request, end-of-simulation playback creates the ECS entity, and presentation creates and later removes the GameObject view.](Documentation~/images/view-lifecycle.png)
 
-While the view is alive, it follows the entity's position, rotation, scale, and parent.
+With the ECB used in the [example below](#request-a-gameobject-view), the default Unity ECS Player Loop runs these steps in order.
+
+1. **Simulation (`Update`).** Your unmanaged `ISystem` records the entity creation and view request components in an ECB. The factory returns a deferred entity handle for use in that same buffer.
+2. **End of simulation.** `EndSimulationEntityCommandBufferSystem` plays back the buffer. The ECS entity now exists and carries the view request. Its GameObject is still pending.
+3. **Presentation (`PreLateUpdate`).** `HybridPresentationSystemGroup` runs inside `PresentationSystemGroup`. It loads the prefab, instantiates the GameObject when the prefab is available, and adds `GameObjectRef` to the same entity. A successful synchronous Resources load can spawn the view in the same frame as ECB playback. With the default asynchronous Resources or Addressables path, the group starts loading on the first update that sees the request and spawns the view on a later presentation update after the load completes. The group also synchronizes the view's position, rotation, scale, and parent.
+4. **Cleanup.** Once the ECS entity is despawned, the presentation group destroys its GameObject during cleanup. Disposing the ECS World also cleans up its views.
+
+Use `GameObjectRef` on a live view entity to check whether the GameObject has been created. To react once at creation, query `ViewElement.Event.OnBorn`. The presentation group adds it with `GameObjectRef` and clears it at the start of its next update.
 
 ## Installation
 
@@ -34,7 +41,7 @@ See the [sample source](Samples~/MovingView/MovingViewDemo.cs) for the request, 
 
 ## Request a GameObject view
 
-When your gameplay system decides to spawn a view, record the request in its `EntityCommandBuffer`. This example uses the Resources prefab installed by the sample. Call the code inside `OnUpdate` when you want a new view entity.
+Call this from `OnUpdate` in a simulation `ISystem` when you want a new view entity. The example uses the Resources prefab installed by the sample.
 
 ```csharp
 using Nakuru.Entities.Hybrid.Presentation;
@@ -48,7 +55,9 @@ var viewEntity = new ViewElement.Factory().Create(ecb)
     .Entity;
 ```
 
-The entity returned by the factory is deferred until ECB playback. Use the same ECB to set its initial `LocalTransform`. Once the prefab is ready, the presentation group adds `GameObjectRef`. Destroy the entity to remove its view. Use `WithGameObjectNew()` to create an empty GameObject.
+Use the same ECB to record the entity's initial `LocalTransform`. Use `WithGameObjectNew()` to request an empty GameObject, which the group creates on its first presentation update that sees the request.
+
+The `Create(EntityManager)` overload creates the ECS entity immediately. Its GameObject still goes through the presentation group.
 
 ## Transform synchronization
 
