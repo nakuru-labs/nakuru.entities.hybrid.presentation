@@ -1,18 +1,16 @@
 # GameObject Presentation for Unity DOTS
 
-**Keep gameplay in Unity ECS and render it with the GameObject prefabs you already use.** Nakuru Entities Hybrid Presentation creates a view from an ECS request, synchronizes its position, rotation, scale, and parenting, and destroys it when its entity is despawned or its World is disposed.
+Moving gameplay to Unity ECS can turn a simple prefab spawn into a rendering migration. Entities Graphics is built for drawing ECS meshes. If your character already has an Animator controller, child particle effects, and custom MonoBehaviours, recreating that view in an ECS rendering pipeline can take time before you can even see it in play.
 
-Use it for characters with an Animator, 2D views with SpriteRenderer, particles, or prefabs with your own MonoBehaviours. The package works without Entities Graphics. Prefabs can come from Resources or optional Addressables.
+**Keep authoring GameObject prefabs the way you do today and spawn their views from Unity ECS.** Nakuru Entities Hybrid Presentation loads and instantiates your prefab, keeps its transform in sync with the entity, and cleans it up on despawn. It works without Entities Graphics and loads prefabs from Resources or optional Addressables.
+
+**The view request API is unmanaged.** Record a spawn request in an `EntityCommandBuffer` directly from your gameplay `ISystem`. The package handles GameObject creation on the presentation side, so your gameplay code can stay in `ISystem` without a `SystemBase` or managed ECS components.
 
 [Installation](#installation) · [Moving View sample](#moving-view-sample) · [ECS request example](#request-a-gameobject-view) · [Changelog](CHANGELOG.md)
 
 ## View lifecycle
 
-```mermaid
-flowchart LR
-    Request["ECS view request"] -->|Load and instantiate| View["GameObject view"]
-    View -->|Entity despawns| Cleanup["Destroy view"]
-```
+![View lifecycle. Record a request from an unmanaged ISystem. The package instantiates and syncs the GameObject view, then destroys it when the entity despawns or its World is disposed.](Documentation~/images/view-lifecycle.png)
 
 While the view is alive, it follows the entity's position, rotation, scale, and parent.
 
@@ -36,21 +34,21 @@ See the [sample source](Samples~/MovingView/MovingViewDemo.cs) for the request, 
 
 ## Request a GameObject view
 
-From your gameplay World, record an unmanaged view request in an `EntityCommandBuffer`. This example uses the Resources prefab installed by the sample.
+When your gameplay system decides to spawn a view, record the request in its `EntityCommandBuffer`. This example uses the Resources prefab installed by the sample. Call the code inside `OnUpdate` when you want a new view entity.
 
 ```csharp
 using Nakuru.Entities.Hybrid.Presentation;
-using Unity.Collections;
 using Unity.Entities;
 
-using var ecb = new EntityCommandBuffer(Allocator.Temp);
+// Inside ISystem.OnUpdate(ref SystemState state)
+var ecb = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
+    .CreateCommandBuffer(state.WorldUnmanaged);
 var viewEntity = new ViewElement.Factory().Create(ecb)
     .WithGameObjectFromResources("NakuruHybridPresentationSampleView")
     .Entity;
-ecb.Playback(entityManager);
 ```
 
-The presentation group adds `GameObjectRef` when the view is ready. Set the entity's `LocalTransform` from your ECS systems. Destroy the entity to remove its view. Use `WithGameObjectNew()` to create an empty GameObject.
+The entity returned by the factory is deferred until ECB playback. Use the same ECB to set its initial `LocalTransform`. Once the prefab is ready, the presentation group adds `GameObjectRef`. Destroy the entity to remove its view. Use `WithGameObjectNew()` to create an empty GameObject.
 
 ## Transform synchronization
 
