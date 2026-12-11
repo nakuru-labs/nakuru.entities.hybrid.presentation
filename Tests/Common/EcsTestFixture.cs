@@ -48,8 +48,6 @@ namespace Nakuru.Entities.Hybrid.Presentation.Tests
 			// explicitly complete them here as well.
 			World.EntityManager.CompleteAllTrackedJobs();
 			
-			World.DestroyAllSystemsAndLogException();
-
 			World.Dispose();
 			World = null;
 
@@ -70,8 +68,6 @@ namespace Nakuru.Entities.Hybrid.Presentation.Tests
 			public struct UnmanagedTag : IComponentData
 			{ }
 		
-			public class ManagedTag : IComponentData
-			{ }
 		}
 	}
 

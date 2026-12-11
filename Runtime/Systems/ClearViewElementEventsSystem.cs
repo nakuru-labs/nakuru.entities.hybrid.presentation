@@ -12,17 +12,17 @@ namespace Nakuru.Entities.Hybrid.Presentation
 		[BurstCompile]
 		public void OnUpdate(ref SystemState state)
 		{
-			var ecb = new EntityCommandBuffer(Allocator.Temp);
-			
-			foreach (var (_, entity) in SystemAPI.Query<ViewElement.Event.OnBorn>().WithEntityAccess()) {
-				ecb.RemoveComponent<ViewElement.Event.OnBorn>(entity);
+			var born = SystemAPI.QueryBuilder().WithAll<ViewElement.Event.OnBorn>().Build();
+			if (!born.IsEmptyIgnoreFilter) {
+				using var ecb = new EntityCommandBuffer(Allocator.Temp);
+				foreach (var (_, entity) in SystemAPI.Query<ViewElement.Event.OnBorn>().WithEntityAccess())
+					ecb.RemoveComponent<ViewElement.Event.OnBorn>(entity);
+
+				ecb.Playback(state.EntityManager);
 			}
-			
-			foreach (var (_, entity) in SystemAPI.Query<ViewElement.Event.OnTransformChanged>().WithEntityAccess()) {
-				ecb.RemoveComponent<ViewElement.Event.OnTransformChanged>(entity);
-			}
-			
-			ecb.Playback(state.EntityManager);
+
+			foreach (var changed in SystemAPI.Query<EnabledRefRW<ViewElement.Event.OnTransformChanged>>())
+				changed.ValueRW = false;
 		}
 	}
 

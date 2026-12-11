@@ -1,4 +1,4 @@
-using Unity.Burst;
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
@@ -7,61 +7,64 @@ namespace Nakuru.Entities.Hybrid.Presentation
 {
 
 	[DisableAutoCreation]
-	public partial struct PrefabFromResourcesLoadingSystem : ISystem
+	internal partial class PrefabFromResourcesLoadingSystem : SystemBase
 	{
-		[BurstCompile]
-		public void OnCreate(ref SystemState state) { }
+		private readonly Dictionary<Entity, ResourceRequest> _requests = new();
 
-		public void OnUpdate(ref SystemState state)
+		protected override void OnUpdate()
 		{
-			var ecb = new EntityCommandBuffer(Allocator.Temp);
+			using var ecb = new EntityCommandBuffer(Allocator.Temp);
 
-			InitializeLoading(ref state, ecb);
-			CheckLoadingCompletion(ref state, ecb);
-			LoadPrefabSynchronously(ref state, ecb);
-
-			ecb.Playback(state.EntityManager);
-		}
-
-		private void InitializeLoading(ref SystemState state, EntityCommandBuffer ecb)
-		{
-			foreach (var (prefabPath, entity) in SystemAPI.Query<RefRO<PrefabPath>>()
-			                                              .WithAll<PrefabOriginResources, RequestPrefabAsync>()
-			                                              .WithNone<PrefabRef, GameObjectRef, PrefabFromResourcesLoadingOperation>()
-			                                              .WithEntityAccess()) {
-				var path = prefabPath.ValueRO.Value.ToString();
-				var loadingOperation = Resources.LoadAsync<GameObject>(path);
-
-				ecb.AddComponent(entity, new PrefabFromResourcesLoadingOperation { Value = loadingOperation });
-			}
-		}
-
-		private void CheckLoadingCompletion(ref SystemState state, EntityCommandBuffer ecb)
-		{
-			foreach (var (loadingOperation, entity) in SystemAPI.Query<PrefabFromResourcesLoadingOperation>()
-			                                                    .WithAll<PrefabOriginResources>()
-			                                                    .WithNone<PrefabRef, GameObjectRef>()
-			                                                    .WithEntityAccess()) {
-				if (!loadingOperation.Value.isDone)
+			foreach (var (_, entity) in SystemAPI.Query<PrefabFromResourcesLoadingOperation>()
+			                                    .WithAll<ViewElement.Tag, PrefabOriginResources>()
+			                                    .WithNone<GameObjectRef, PrefabRef>()
+			                                    .WithEntityAccess()) {
+				var request = _requests[entity];
+				if (!request.isDone)
 					continue;
 
-				ecb.AddComponent(entity, new PrefabRef { Value = (GameObject)loadingOperation.Value.asset });
+				StoreResult(ecb, entity, (GameObject)request.asset);
 				ecb.RemoveComponent<PrefabFromResourcesLoadingOperation>(entity);
 				ecb.RemoveComponent<RequestPrefabAsync>(entity);
+				_requests.Remove(entity);
 			}
+
+			foreach (var (prefabPath, entity) in SystemAPI.Query<RefRO<PrefabPath>>()
+			                                             .WithAll<ViewElement.Tag, PrefabOriginResources>()
+			                                             .WithNone<PrefabRef, GameObjectRef, PrefabFromResourcesLoadingOperation>()
+			                                             .WithEntityAccess()) {
+				var path = prefabPath.ValueRO.Value.ToString();
+				if (EntityManager.HasComponent<RequestPrefabAsync>(entity)) {
+					_requests.Add(entity, Resources.LoadAsync<GameObject>(path));
+					ecb.AddComponent<PrefabFromResourcesLoadingOperation>(entity);
+				} else {
+					StoreResult(ecb, entity, Resources.Load<GameObject>(path));
+				}
+			}
+
+			ecb.Playback(EntityManager);
 		}
 
-		private void LoadPrefabSynchronously(ref SystemState state, EntityCommandBuffer ecb)
+		internal void ForgetRequest(Entity entity)
 		{
-			foreach (var (prefabPath, entity) in SystemAPI.Query<RefRO<PrefabPath>>()
-			                                              .WithAll<PrefabOriginResources>()
-			                                              .WithNone<PrefabRef, GameObjectRef, RequestPrefabAsync>()
-			                                              .WithEntityAccess()) {
-				var path = prefabPath.ValueRO.Value.ToString();
-				var prefab = Resources.Load<GameObject>(path);
+			_requests.Remove(entity);
+		}
 
+		protected override void OnDestroy()
+		{
+			_requests.Clear();
+		}
+
+		private void StoreResult(EntityCommandBuffer ecb, Entity entity, GameObject prefab)
+		{
+			if (prefab != null) {
 				ecb.AddComponent(entity, new PrefabRef { Value = prefab });
+				return;
 			}
+
+			var path = EntityManager.GetComponentData<PrefabPath>(entity).Value;
+			Debug.LogError($"Could not load GameObject prefab from Resources at '{path}'.");
+			ecb.RemoveComponent<PrefabPath>(entity);
 		}
 	}
 

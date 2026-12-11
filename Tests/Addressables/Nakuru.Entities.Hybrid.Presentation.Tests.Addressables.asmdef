@@ -1,0 +1,28 @@
+{
+    "name": "Nakuru.Entities.Hybrid.Presentation.Tests.Addressables",
+    "references": [
+        "Nakuru.Entities.Hybrid.Presentation",
+        "Nakuru.Entities.Hybrid.Presentation.Addressables",
+        "Nakuru.Entities.Hybrid.Presentation.Tests.Common",
+        "Unity.Entities",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "UnityEngine.TestRunner"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "NAKURU_HYBRID_PRESENTATION_ADDRESSABLES"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.addressables",
+            "expression": "[4.2.0,5.0.0)",
+            "define": "NAKURU_HYBRID_PRESENTATION_ADDRESSABLES"
+        }
+    ]
+}

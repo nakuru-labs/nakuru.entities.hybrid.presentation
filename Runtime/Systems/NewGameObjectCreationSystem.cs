@@ -11,13 +11,12 @@ namespace Nakuru.Entities.Hybrid.Presentation
 	{
 		public void OnUpdate(ref SystemState state)
 		{
-			var ecb = new EntityCommandBuffer(Allocator.Temp);
+			using var ecb = new EntityCommandBuffer(Allocator.Temp);
 			
 			foreach (var (_, entity) in SystemAPI.Query<RequestNewGameObject>()
 			                                         .WithNone<GameObjectRef>()
 			                                         .WithEntityAccess()) {
-				ecb.AddComponent(entity, new GameObjectRef { Value = new GameObject() });
-				ecb.AddComponent<ViewElement.Event.OnBorn>(entity);
+				GameObjectRef.RecordBirth(ecb, entity, new GameObject());
 				ecb.RemoveComponent<RequestNewGameObject>(entity);
 			}
 			

@@ -1,0 +1,8 @@
+{
+    "name": "Nakuru.Entities.Hybrid.Presentation.Samples.MovingView",
+    "references": [
+        "Nakuru.Entities.Hybrid.Presentation",
+        "Unity.Entities",
+        "Unity.Transforms"
+    ]
+}

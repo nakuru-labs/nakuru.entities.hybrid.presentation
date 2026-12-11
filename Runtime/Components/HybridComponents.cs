@@ -2,7 +2,6 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Nakuru.Entities.Hybrid.Presentation
 {
@@ -21,9 +20,6 @@ namespace Nakuru.Entities.Hybrid.Presentation
 	public struct PrefabOriginResources : ICleanupComponentData
 	{ }
 	
-	public struct PrefabOriginAddressables : ICleanupComponentData
-	{ }
-	
 	public struct RequestNewGameObject : IComponentData
 	{ }
 	
@@ -35,24 +31,37 @@ namespace Nakuru.Entities.Hybrid.Presentation
 	public struct RequestPrefabAsync : IComponentData
 	{ }
 	
-	public class PrefabFromResourcesLoadingOperation : IComponentData
+	internal struct PrefabFromResourcesLoadingOperation : IComponentData { }
+	
+	public struct PrefabRef : ICleanupComponentData
 	{
-		public ResourceRequest Value;
+		public UnityObjectRef<GameObject> Value;
 	}
 	
-	public class PrefabFromAddressablesLoadingOperation : IComponentData
+	public struct GameObjectRef : ICleanupComponentData
 	{
-		public AsyncOperationHandle<GameObject> Value;
+		public UnityObjectRef<GameObject> Value;
+		internal UnityObjectRef<Transform> Transform;
+
+		internal static void RecordBirth(EntityCommandBuffer ecb, Entity entity, GameObject instance)
+		{
+			ecb.AddComponent(entity, new GameObjectRef { Value = instance, Transform = instance.transform });
+			ecb.AddComponent(entity, new ViewTransformState { NeedsPose = true, NeedsBasis = true });
+			ecb.AddComponent<PreviousWorldMatrix>(entity);
+			ecb.AddComponent<ViewElement.Event.OnTransformChanged>(entity);
+			ecb.SetComponentEnabled<ViewElement.Event.OnTransformChanged>(entity, false);
+			ecb.AddComponent<ViewElement.Event.OnBorn>(entity);
+		}
 	}
-	
-	public class PrefabRef : ICleanupComponentData
+
+	internal struct ViewTransformState : IComponentData
 	{
-		public GameObject Value;
-	}
-	
-	public class GameObjectRef : ICleanupComponentData
-	{
-		public GameObject Value;
+		public float4x4 Matrix;
+		public UnityObjectRef<Transform> Parent;
+		public bool NeedsPose;
+		public bool NeedsBasis;
+		public bool NeedsParent;
+		public bool MatchesLocalTransform;
 	}
 
 }

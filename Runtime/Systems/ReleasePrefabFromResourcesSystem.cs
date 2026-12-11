@@ -1,24 +1,24 @@
 using Unity.Collections;
 using Unity.Entities;
-using UnityEngine;
 
 namespace Nakuru.Entities.Hybrid.Presentation
 {
 
+	[DisableAutoCreation]
 	[RequireMatchingQueriesForUpdate]
 	public partial struct ReleasePrefabFromResourcesSystem : ISystem
 	{
 		public void OnUpdate(ref SystemState state)
 		{
-			var ecb = new EntityCommandBuffer(Allocator.Temp);
+			var loader = state.World.GetExistingSystemManaged<PrefabFromResourcesLoadingSystem>();
+			using var ecb = new EntityCommandBuffer(Allocator.Temp);
 
-			foreach (var (prefabRef, entity) in SystemAPI.Query<PrefabRef>()
-			                                             .WithAll<PrefabOriginResources>()
-			                                             .WithNone<ViewElement.Tag>()
-			                                             .WithEntityAccess()) {
-				
-				Object.Destroy(prefabRef.Value);
-
+			foreach (var (_, entity) in SystemAPI.Query<PrefabOriginResources>()
+			                                    .WithNone<ViewElement.Tag>()
+			                                    .WithOptions(EntityQueryOptions.IncludeDisabledEntities)
+			                                    .WithEntityAccess()) {
+				loader.ForgetRequest(entity);
+				ecb.RemoveComponent<PrefabFromResourcesLoadingOperation>(entity);
 				ecb.RemoveComponent<PrefabRef>(entity);
 				ecb.RemoveComponent<PrefabOriginResources>(entity);
 			}

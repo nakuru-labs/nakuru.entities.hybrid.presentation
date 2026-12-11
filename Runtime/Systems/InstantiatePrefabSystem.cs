@@ -16,14 +16,18 @@ namespace Nakuru.Entities.Hybrid.Presentation
 
 		public void OnUpdate(ref SystemState state)
 		{
-			var ecb = new EntityCommandBuffer(Allocator.Temp);
+			using var ecb = new EntityCommandBuffer(Allocator.Temp);
 
-			foreach (var (prefabRef, entity) in SystemAPI.Query<PrefabRef>()
+			foreach (var (prefabRef, entity) in SystemAPI.Query<RefRO<PrefabRef>>()
+			                                             .WithAll<ViewElement.Tag>()
 			                                             .WithNone<GameObjectRef>()
 			                                             .WithEntityAccess()) {
-				var instance = Object.Instantiate(prefabRef.Value);
-				ecb.AddComponent(entity, new GameObjectRef { Value = instance });
-				ecb.AddComponent<ViewElement.Event.OnBorn>(entity);
+				var prefab = prefabRef.ValueRO.Value.Value;
+				if (prefab == null)
+					continue;
+
+				var instance = Object.Instantiate(prefab);
+				GameObjectRef.RecordBirth(ecb, entity, instance);
 
 				// link the entity to GameObject instance
 				var entityRef = instance.AddComponent<EntityRef>();

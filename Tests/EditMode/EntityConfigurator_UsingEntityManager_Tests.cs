@@ -56,21 +56,6 @@ namespace Nakuru.Entities.Hybrid.Presentation.Tests
 		}
 		
 		[Test]
-		public void WithManagedComponentGeneric()
-		{
-			var query = new EntityQueryBuilder(Allocator.Temp)
-			            .WithAll<ViewElement.Tag>()
-			            .Build(EntityManager);
-
-			ViewFactory.Create(EntityManager)
-			           .WithManagedComponent<TestComponents.ManagedTag>();
-
-			var entity = query.GetSingletonEntity();
-			
-			Assert.IsTrue(EntityManager.HasComponent<TestComponents.ManagedTag>(entity));
-		}
-		
-		[Test]
 		public void WithComponentData()
 		{
 			var query = new EntityQueryBuilder(Allocator.Temp)
@@ -83,21 +68,6 @@ namespace Nakuru.Entities.Hybrid.Presentation.Tests
 			var entity = query.GetSingletonEntity();
 			
 			Assert.IsTrue(EntityManager.HasComponent<TestComponents.UnmanagedTag>(entity));
-		}
-		
-		[Test]
-		public void WithManagedComponentData()
-		{
-			var query = new EntityQueryBuilder(Allocator.Temp)
-			            .WithAll<ViewElement.Tag>()
-			            .Build(EntityManager);
-
-			ViewFactory.Create(EntityManager)
-			           .WithManagedComponent(new TestComponents.ManagedTag());
-
-			var entity = query.GetSingletonEntity();
-			
-			Assert.IsTrue(EntityManager.HasComponent<TestComponents.ManagedTag>(entity));
 		}
 		
 		[Test]

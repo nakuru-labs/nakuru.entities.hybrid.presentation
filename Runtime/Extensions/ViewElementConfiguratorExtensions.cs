@@ -41,28 +41,6 @@ namespace Nakuru.Entities.Hybrid.Presentation
 			return cfg;
 		}
 			
-		public static ViewElement.Configurator WithManagedComponent<T>(this ViewElement.Configurator cfg) where T : class, IComponentData
-		{
-			if (cfg.Ecb.IsCreated) {
-				cfg.Ecb.AddComponent<T>(cfg.Entity);
-			} else {
-				cfg.EntityManager.AddComponent<T>(cfg.Entity);
-			}
-			
-			return cfg;
-		}
-			
-		public static ViewElement.Configurator WithManagedComponent<T>(this ViewElement.Configurator cfg, T component) where T : class, IComponentData
-		{
-			if (cfg.Ecb.IsCreated) {
-				cfg.Ecb.AddComponent(cfg.Entity, component);
-			} else {
-				cfg.EntityManager.AddComponentObject(cfg.Entity, component);
-			}
-			
-			return cfg;
-		}
-		
 		public static ViewElement.Configurator WithBuffer<T>(this ViewElement.Configurator cfg) where T : unmanaged, IBufferElementData
 		{
 			if (cfg.Ecb.IsCreated) {
@@ -162,16 +140,6 @@ namespace Nakuru.Entities.Hybrid.Presentation
 			return cfg;
 		}
 		
-		public static ViewElement.Configurator WithGameObjectFromAddressables(
-			this ViewElement.Configurator cfg, FixedString128Bytes path, bool async = true)
-		{
-			if (async)
-				cfg.WithComponent<RequestPrefabAsync>();
-			
-			cfg.WithComponent<PrefabOriginAddressables>()
-			   .WithComponent(new PrefabPath { Value = path });
-			return cfg;
-		}
 	}
 
 }
