@@ -6,7 +6,7 @@ Moving gameplay to Unity ECS can turn a simple prefab spawn into a rendering mig
 
 **The view request API is unmanaged.** Record a spawn request in an `EntityCommandBuffer` directly from your gameplay `ISystem`. The package handles GameObject creation on the presentation side, so your gameplay code can stay in `ISystem` without a `SystemBase` or managed ECS components.
 
-[Installation](#installation) · [View lifecycle](#view-lifecycle) · [Moving View sample](#moving-view-sample) · [ECS request example](#request-a-gameobject-view) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [View lifecycle](#view-lifecycle) · [Moving View sample](#moving-view-sample) · [ECS request example](#request-a-gameobject-view) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## View lifecycle
 
